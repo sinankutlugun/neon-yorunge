@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070913" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <title>Neon Yörünge — Mobil Arcade Oyunu</title>
+  <style>
+    :root {
+      --bg-dark: #070913;
+      --bg-mid: #0f1629;
+      --accent: #00f0ff;
+      --accent-pink: #ff2a85;
+      --accent-gold: #ffd166;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #151e38 0%, var(--bg-dark) 75%);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #game-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 480px;
+      max-height: 900px;
+      background: linear-gradient(180deg, #0b1021 0%, #070913 100%);
+      overflow: hidden;
+      box-shadow: 0 0 50px rgba(0, 240, 255, 0.12);
+    }
+
+    @media (min-width: 520px) {
+      #game-shell {
+        height: 94vh;
+        border-radius: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 16px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .score-display {
+      font-size: 2.2rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      text-shadow: 0 0 14px rgba(0, 240, 255, 0.5);
+    }
+
+    .combo-badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+      background: rgba(255, 209, 102, 0.14);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .combo-badge.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .lives-display {
+      display: flex;
+      gap: 4px;
+      font-size: 1.05rem;
+      line-height: 1;
+      margin-top: 2px;
+    }
+
+    .heart {
+      transition: transform 0.2s, opacity 0.2s;
+    }
+
+    .heart.lost {
+      opacity: 0.22;
+      filter: grayscale(1);
+      transform: scale(0.85);
+    }
+
+    .shield-badge {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      padding: 2px 8px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+
+    .shield-badge.visible {
+      display: inline-flex;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .spark-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+      backdrop-filter: blur(6px);
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.75);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1rem;
+      backdrop-filter: blur(6px);
+      transition: transform 0.12s, background 0.15s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 9, 19, 0.82);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 24px;
+      text-align: center;
+      z-index: 20;
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-glow {
+      font-size: 2.3rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #00f0ff 0%, #818cf8 50%, #ff2a85 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 0.96rem;
+      color: var(--text-muted);
+      max-width: 300px;
+      line-height: 1.45;
+      margin-bottom: 24px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      max-width: 280px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .btn-primary {
+      width: 100%;
+      max-width: 260px;
+      padding: 15px 24px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #00f0ff 0%, #3b82f6 100%);
+      color: #04101f;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(0, 240, 255, 0.35);
+      transition: transform 0.12s, box-shadow 0.15s;
+      margin-bottom: 12px;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      max-width: 260px;
+      padding: 13px 20px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.15s;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.96);
+    }
+
+    .btn-reward {
+      width: 100%;
+      max-width: 260px;
+      padding: 13px 18px;
+      border: 1px solid rgba(255, 209, 102, 0.55);
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(255, 209, 102, 0.2) 0%, rgba(245, 158, 11, 0.16) 100%);
+      color: var(--accent-gold);
+      font-size: 0.94rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: transform 0.12s, opacity 0.15s;
+    }
+
+    .btn-reward:active {
+      transform: scale(0.96);
+    }
+
+    .btn-reward.hidden {
+      display: none;
+    }
+
+    .ad-box {
+      width: 100%;
+      max-width: 280px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 20px;
+      padding: 24px 20px;
+      box-shadow: 0 0 30px rgba(0, 240, 255, 0.18);
+    }
+
+    .ad-timer {
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: var(--accent-gold);
+      margin: 12px 0;
+    }
+
+    .hint-bar {
+      margin-top: 20px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Shop Modal */
+    .skin-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      max-width: 320px;
+      margin: 18px 0 22px;
+    }
+
+    .skin-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+    }
+
+    .skin-card.selected {
+      border-color: var(--accent);
+      background: rgba(0, 240, 255, 0.1);
+    }
+
+    .skin-preview {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+    }
+
+    .skin-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .skin-price {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    .skin-price.owned {
+      color: #4ade80;
+    }
+
+    #toast {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud">
+      <div class="hud-left">
+        <div id="scoreVal" class="score-display">0</div>
+        <div id="livesDisplay" class="lives-display" aria-label="Kalan Can">❤️❤️❤️</div>
+        <div id="shieldBadge" class="shield-badge">🛡️ Kalkan Aktif</div>
+        <div id="comboBadge" class="combo-badge">x2 SÜPER!</div>
+      </div>
+      <div class="hud-right">
+        <div class="spark-pill" title="Yıldız Tozu">
+          <span>✦</span>
+          <span id="sparkVal">0</span>
+        </div>
+        <button id="muteBtn" class="icon-btn" aria-label="Sesi Aç/Kapat" title="Sesi Aç/Kapat">🔊</button>
+        <button id="pauseBtn" class="icon-btn" aria-label="Duraklat" title="Duraklat">⏸</button>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="startOverlay" class="overlay">
+      <div class="title-glow">NEON YÖRÜNGE</div>
+      <p class="subtitle">Yörüngeden fırlamak için ekrana dokun. 3 canın var; halkaları yakala, kırmızı engellerden kaç!</p>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">En Yüksek</div>
+          <div id="startBest" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Yıldız Tozu</div>
+          <div id="startSparks" class="stat-value" style="color: var(--accent-gold);">0</div>
+        </div>
+      </div>
+      <button id="playBtn" class="btn-primary">OYUNA BAŞLA</button>
+      <button id="openShopFromStart" class="btn-secondary">✦ Görünüm Dükkanı</button>
+      <div class="hint-bar">👆 Tek dokunuşla oyna · Boşluk tuşu da çalışır</div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="title-glow" style="font-size: 1.9rem;">DURAKLATILDI</div>
+      <p class="subtitle">Hazır olduğunda kaldığın yörüngeden devam et.</p>
+      <button id="resumeBtn" class="btn-primary">DEVAM ET</button>
+      <button id="restartFromPause" class="btn-secondary">Baştan Başla</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverOverlay" class="overlay hidden">
+      <div class="title-glow" style="font-size: 2rem;">YÖRÜNGE DIŞI!</div>
+      <p id="gameOverReason" class="subtitle">Bir sonraki halkayı ıskaladın.</p>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Skor</div>
+          <div id="finalScore" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Rekor</div>
+          <div id="finalBest" class="stat-value" style="color: var(--accent-gold);">0</div>
+        </div>
+      </div>
+      <button id="reviveBtn" class="btn-reward">🎬 Reklam İzle ve Devam Et (+1 Can)</button>
+      <button id="doubleSparksBtn" class="btn-reward hidden">✦ Yıldız Tozu x2 (Reklam İzle)</button>
+      <button id="retryBtn" class="btn-primary">TEKRAR OYNA</button>
+      <button id="openShopFromOver" class="btn-secondary">✦ Görünüm Dükkanı</button>
+    </div>
+
+    <!-- Rewarded Ad Hook Overlay -->
+    <div id="adOverlay" class="overlay hidden" style="z-index: 35;">
+      <div class="ad-box">
+        <div class="stat-label" style="color: var(--accent);">ÖDÜLLÜ REKLAM ALANI</div>
+        <div id="adTimerVal" class="ad-timer">3</div>
+        <p class="subtitle" style="margin-bottom: 0; font-size: 0.85rem;">Gerçek reklam ağı (AdSense H5 / AdMob) bağlandığında burada ödüllü video oynatılır.</p>
+      </div>
+    </div>
+
+    <!-- Shop Modal -->
+    <div id="shopOverlay" class="overlay hidden">
+      <div class="title-glow" style="font-size: 1.8rem;">GÖRÜNÜM DÜKKANI</div>
+      <div class="spark-pill" style="margin-top: 4px;">
+        <span>✦ Mevcut Yıldız Tozu:</span>
+        <span id="shopSparks">0</span>
+      </div>
+      <div id="skinList" class="skin-list"></div>
+      <button id="closeShopBtn" class="btn-primary">GERİ DÖN</button>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const shell = document.getElementById('game-shell');
+
+      const scoreValEl = document.getElementById('scoreVal');
+      const livesDisplayEl = document.getElementById('livesDisplay');
+      const shieldBadgeEl = document.getElementById('shieldBadge');
+      const comboBadgeEl = document.getElementById('comboBadge');
+      const sparkValEl = document.getElementById('sparkVal');
+      const startBestEl = document.getElementById('startBest');
+      const startSparksEl = document.getElementById('startSparks');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalBestEl = document.getElementById('finalBest');
+      const gameOverReasonEl = document.getElementById('gameOverReason');
+      const shopSparksEl = document.getElementById('shopSparks');
+      const skinListEl = document.getElementById('skinList');
+      const toastEl = document.getElementById('toast');
+
+      const startOverlay = document.getElementById('startOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const shopOverlay = document.getElementById('shopOverlay');
+
+      const playBtn = document.getElementById('playBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const restartFromPause = document.getElementById('restartFromPause');
+      const muteBtn = document.getElementById('muteBtn');
+      const openShopFromStart = document.getElementById('openShopFromStart');
+      const openShopFromOver = document.getElementById('openShopFromOver');
+      const reviveBtn = document.getElementById('reviveBtn');
+      const doubleSparksBtn = document.getElementById('doubleSparksBtn');
+      const adOverlay = document.getElementById('adOverlay');
+      const adTimerVal = document.getElementById('adTimerVal');
+      const closeShopBtn = document.getElementById('closeShopBtn');
+
+      const SKINS = [
+        { id: 'cyan', name: 'Neon Buz', color: '#00f0ff', glow: '#38bdf8', price: 0 },
+        { id: 'gold', name: 'Altın Güneş', color: '#ffd166', glow: '#f59e0b', price: 15 },
+        { id: 'pink', name: 'Siber Pembe', color: '#ff2a85', glow: '#f43f5e', price: 30 },
+        { id: 'violet', name: 'Mor Galaksi', color: '#c084fc', glow: '#8b5cf6', price: 50 }
+      ];
+
+      let save = { bestScore: 0, sparks: 0, ownedSkins: ['cyan'], selectedSkin: 'cyan', muted: false };
+      try {
+        const raw = localStorage.getItem('neon_yorunge_save_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          save = Object.assign(save, parsed);
+        }
+      } catch (e) {}
+
+      function persist() {
+        try {
+          localStorage.setItem('neon_yorunge_save_v1', JSON.stringify(save));
+        } catch (e) {}
+      }
+
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx && !save.muted) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playTone(freq, duration, type = 'sine', vol = 0.14, slideTo = null) {
+        if (save.muted) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      }
+
+      function sfxLaunch() { playTone(320, 0.14, 'triangle', 0.14, 580); }
+      function sfxLand(combo) { playTone(440 + Math.min(combo, 8) * 55, 0.18, 'sine', 0.16, 660 + Math.min(combo, 8) * 60); }
+      function sfxSpark() { playTone(880, 0.14, 'sine', 0.12, 1320); }
+      function sfxPowerup() { playTone(520, 0.22, 'triangle', 0.16, 1040); }
+      function sfxHurt() { playTone(280, 0.2, 'sawtooth', 0.14, 120); }
+      function sfxCrash() { playTone(200, 0.32, 'sawtooth', 0.16, 65); }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+      }
+
+      let width = 360;
+      let height = 640;
+      let dpr = 1;
+      let state = 'start';
+      let previousOverlay = 'start';
+      let rafId = null;
+      let lastTime = 0;
+
+      let score = 0;
+      let lives = 3;
+      let combo = 0;
+      let speedMultiplier = 1.0;
+      let runSparksEarned = 0;
+      let revivedThisRun = false;
+      let doubledThisRun = false;
+
+      // Reklam Ağı Kancası (AdSense H5 / GameDistribution / Capacitor AdMob için hazır)
+      window.AdManager = {
+        showRewardedAd(onRewarded) {
+          if (typeof window.adBreak === 'function') {
+            window.adBreak({
+              type: 'reward',
+              name: 'reward_continue',
+              beforeReward: (showAdFn) => showAdFn(),
+              adViewed: () => { if (onRewarded) onRewarded(); },
+              adDismissed: () => { showToast('Ödül için reklamı tamamlamalısın.'); }
+            });
+            return;
+          }
+          if (window.gdsdk && typeof window.gdsdk.showAd === 'function') {
+            window.gdsdk.showAd('rewarded').then(() => { if (onRewarded) onRewarded(); }).catch(() => {});
+            return;
+          }
+          // Test / Önizleme Modu: 3 saniyelik simüle reklam
+          let sec = 3;
+          adTimerVal.textContent = sec;
+          adOverlay.classList.remove('hidden');
+          const iv = setInterval(() => {
+            sec -= 1;
+            adTimerVal.textContent = sec;
+            if (sec <= 0) {
+              clearInterval(iv);
+              adOverlay.classList.add('hidden');
+              if (onRewarded) onRewarded();
+            }
+          }, 1000);
+        }
+      };
+      let cameraY = 0;
+      let targetCameraY = 0;
+      let rings = [];
+      let sparks = [];
+      let powerups = [];
+      let hasShield = false;
+      let particles = [];
+      let floatTexts = [];
+      let starsBg = [];
+
+      const player = {
+        mode: 'orbit',
+        ringIndex: 0,
+        angle: -Math.PI / 2,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        radius: 9,
+        trail: []
+      };
+
+      function getCurrentSkin() {
+        return SKINS.find(s => s.id === save.selectedSkin) || SKINS[0];
+      }
+
+      function resizeCanvas() {
+        const rect = shell.getBoundingClientRect();
+        width = rect.width;
+        height = rect.height;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initBgStars();
+        if (state === 'start') {
+          drawFrame();
+        }
+      }
+
+      function initBgStars() {
+        starsBg = [];
+        for (let i = 0; i < 45; i++) {
+          starsBg.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: Math.random() * 1.6 + 0.5,
+            alpha: Math.random() * 0.5 + 0.2
+          });
+        }
+      }
+
+      function createRing(index, prevY) {
+        const difficulty = Math.min(index / 30, 1);
+        const radius = Math.max(36, 64 - difficulty * 24 + (Math.random() * 6 - 3));
+        const margin = radius + 32;
+        const x = margin + Math.random() * Math.max(40, width - margin * 2);
+        const gapY = 155 + difficulty * 25 + Math.random() * 35;
+        const y = index === 0 ? height * 0.72 : prevY - gapY;
+
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const speed = (1.25 + difficulty * 2.45 + Math.random() * 0.3) * dir;
+        const hasShield = index >= 5 && Math.random() < (0.28 + difficulty * 0.48);
+        const shieldSpan = 0.75 + difficulty * 0.6;
+        const shieldAngle = Math.random() * Math.PI * 2;
+
+        const isMoving = index >= 4 && Math.random() < (0.28 + difficulty * 0.42);
+        const moveAmp = isMoving ? Math.min(48, Math.max(18, (width - margin * 2) * 0.35)) : 0;
+        const moveSpeed = isMoving ? (1.2 + difficulty * 1.4) : 0;
+        const baseX = index === 0 ? width / 2 : Math.max(margin + moveAmp, Math.min(width - margin - moveAmp, x));
+
+        return {
+          index,
+          baseX,
+          x: baseX,
+          y,
+          radius,
+          speed,
+          hasShield,
+          shieldAngle,
+          shieldSpan,
+          isMoving,
+          moveAmp,
+          moveSpeed,
+          movePhase: Math.random() * Math.PI * 2,
+          pulse: 0
+        };
+      }
+
+      function spawnSparkBetween(r1, r2) {
+        const mx = (r1.x + r2.x) / 2 + (Math.random() * 30 - 15);
+        const my = (r1.y + r2.y) / 2;
+        if (r2.index >= 4 && Math.random() < 0.18) {
+          const type = Math.random() < 0.6 ? 'shield' : 'heart';
+          powerups.push({ x: mx, y: my, r: 12, type, collected: false, phase: Math.random() * Math.PI * 2 });
+          return;
+        }
+        if (Math.random() > 0.65) return;
+        sparks.push({ x: mx, y: my, r: 8, collected: false, phase: Math.random() * Math.PI * 2 });
+      }
+
+      function resetGame() {
+        score = 0;
+        lives = 3;
+        combo = 0;
+        speedMultiplier = 1.0;
+        runSparksEarned = 0;
+        revivedThisRun = false;
+        doubledThisRun = false;
+        rings = [];
+        sparks = [];
+        powerups = [];
+        hasShield = false;
+        particles = [];
+        floatTexts = [];
+
+        let prevY = height * 0.72;
+        for (let i = 0; i < 8; i++) {
+          const r = createRing(i, prevY);
+          rings.push(r);
+          if (i > 0) spawnSparkBetween(rings[i - 1], r);
+          prevY = r.y;
+        }
+
+        player.mode = 'orbit';
+        player.ringIndex = 0;
+        player.angle = -Math.PI / 2;
+        player.x = rings[0].x;
+        player.y = rings[0].y - rings[0].radius;
+        player.vx = 0;
+        player.vy = 0;
+        player.trail = [];
+
+        cameraY = 0;
+        targetCameraY = 0;
+
+        updateHud();
+      }
+
+      function updateHud() {
+        scoreValEl.textContent = score;
+        livesDisplayEl.innerHTML = [0, 1, 2].map(i => `<span class="heart${i >= lives ? ' lost' : ''}">❤️</span>`).join('');
+        sparkValEl.textContent = save.sparks;
+        startBestEl.textContent = save.bestScore;
+        startSparksEl.textContent = save.sparks;
+        shopSparksEl.textContent = save.sparks;
+        muteBtn.textContent = save.muted ? '🔇' : '🔊';
+        shieldBadgeEl.classList.toggle('visible', hasShield);
+
+        if (combo >= 2) {
+          comboBadgeEl.textContent = `x${combo} MÜKEMMEL!`;
+          comboBadgeEl.classList.add('visible');
+        } else {
+          comboBadgeEl.classList.remove('visible');
+        }
+      }
+
+      function spawnParticles(x, y, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 70 + Math.random() * 170;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7,
+            color,
+            size: 2 + Math.random() * 3
+          });
+        }
+      }
+
+      function addFloatText(x, y, text, color) {
+        floatTexts.push({ x, y, text, color, life: 0.85 });
+      }
+
+      function launchPlayer() {
+        if (state !== 'playing' || player.mode !== 'orbit') return;
+        const nx = Math.cos(player.angle);
+        const ny = Math.sin(player.angle);
+        const launchSpeed = 620;
+        player.mode = 'flying';
+        player.vx = nx * launchSpeed;
+        player.vy = ny * launchSpeed;
+        sfxLaunch();
+        spawnParticles(player.x, player.y, getCurrentSkin().color, 8);
+      }
+
+      function normalizeAngle(a) {
+        while (a < -Math.PI) a += Math.PI * 2;
+        while (a > Math.PI) a -= Math.PI * 2;
+        return a;
+      }
+
+      function handleMistake(reason) {
+        if (hasShield) {
+          hasShield = false;
+          combo = 0;
+          sfxPowerup();
+          spawnParticles(player.x, player.y, '#38bdf8', 18);
+          const currentRing = rings[player.ringIndex];
+          player.mode = 'orbit';
+          player.angle = -Math.PI / 2;
+          player.x = currentRing.x + Math.cos(player.angle) * currentRing.radius;
+          player.y = currentRing.y + Math.sin(player.angle) * currentRing.radius;
+          player.vx = 0;
+          player.vy = 0;
+          player.trail = [];
+          updateHud();
+          showToast('🛡️ Kalkan seni korudu!');
+          return;
+        }
+        lives -= 1;
+        combo = 0;
+        if (lives > 0) {
+          sfxHurt();
+          spawnParticles(player.x, player.y, '#ff2a85', 14);
+          const currentRing = rings[player.ringIndex];
+          player.mode = 'orbit';
+          player.angle = -Math.PI / 2;
+          player.x = currentRing.x + Math.cos(player.angle) * currentRing.radius;
+          player.y = currentRing.y + Math.sin(player.angle) * currentRing.radius;
+          player.vx = 0;
+          player.vy = 0;
+          player.trail = [];
+          updateHud();
+          showToast(`${reason} Kalan can: ${lives}`);
+          return;
+        }
+        triggerGameOver(reason);
+      }
+
+      function triggerGameOver(reason) {
+        state = 'gameover';
+        sfxCrash();
+        spawnParticles(player.x, player.y, '#ff2a85', 22);
+        if (score > save.bestScore) {
+          save.bestScore = score;
+          persist();
+        }
+        finalScoreEl.textContent = score;
+        finalBestEl.textContent = save.bestScore;
+        gameOverReasonEl.textContent = reason;
+        reviveBtn.classList.toggle('hidden', revivedThisRun);
+        doubleSparksBtn.classList.toggle('hidden', doubledThisRun || runSparksEarned <= 0);
+        if (runSparksEarned > 0) {
+          doubleSparksBtn.textContent = `✦ Yıldız Tozu x2 (+${runSparksEarned} Ekstra)`;
+        }
+        updateHud();
+        gameOverOverlay.classList.remove('hidden');
+      }
+
+      function update(dt) {
+        if (state !== 'playing') return;
+
+        cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 6);
+
+        for (const r of rings) {
+          if (r.isMoving) {
+            r.movePhase += r.moveSpeed * dt;
+            r.x = r.baseX + Math.sin(r.movePhase) * r.moveAmp;
+          }
+          if (r.hasShield) {
+            r.shieldAngle += r.speed * speedMultiplier * 0.65 * dt;
+          }
+          if (r.pulse > 0) r.pulse = Math.max(0, r.pulse - dt * 3);
+        }
+
+        for (const sp of sparks) {
+          sp.phase += dt * 4;
+        }
+
+        for (const pu of powerups) {
+          pu.phase += dt * 3.5;
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+          const ft = floatTexts[i];
+          ft.y -= 38 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatTexts.splice(i, 1);
+        }
+
+        const currentRing = rings[player.ringIndex];
+
+        if (player.mode === 'orbit') {
+          player.angle += currentRing.speed * speedMultiplier * dt;
+          player.x = currentRing.x + Math.cos(player.angle) * currentRing.radius;
+          player.y = currentRing.y + Math.sin(player.angle) * currentRing.radius;
+        } else if (player.mode === 'flying') {
+          player.x += player.vx * dt;
+          player.y += player.vy * dt;
+
+          player.trail.push({ x: player.x, y: player.y });
+          if (player.trail.length > 10) player.trail.shift();
+
+          for (const sp of sparks) {
+            if (!sp.collected) {
+              const dx = player.x - sp.x;
+              const dy = player.y - sp.y;
+              if (dx * dx + dy * dy < (sp.r + player.radius + 8) ** 2) {
+                sp.collected = true;
+                runSparksEarned += 1;
+                save.sparks += 1;
+                persist();
+                updateHud();
+                sfxSpark();
+                spawnParticles(sp.x, sp.y, '#ffd166', 10);
+                addFloatText(sp.x, sp.y - 10, '+1 ✦', '#ffd166');
+              }
+            }
+          }
+
+          for (const pu of powerups) {
+            if (!pu.collected) {
+              const dx = player.x - pu.x;
+              const dy = player.y - pu.y;
+              if (dx * dx + dy * dy < (pu.r + player.radius + 10) ** 2) {
+                pu.collected = true;
+                sfxPowerup();
+                if (pu.type === 'shield') {
+                  hasShield = true;
+                  spawnParticles(pu.x, pu.y, '#38bdf8', 16);
+                  addFloatText(pu.x, pu.y - 12, '🛡️ KALKAN!', '#38bdf8');
+                } else {
+                  if (lives < 3) {
+                    lives += 1;
+                    addFloatText(pu.x, pu.y - 12, '+1 ❤️ CAN!', '#4ade80');
+                  } else {
+                    score += 3;
+                    addFloatText(pu.x, pu.y - 12, '+3 BONUS!', '#4ade80');
+                  }
+                  spawnParticles(pu.x, pu.y, '#4ade80', 16);
+                }
+                updateHud();
+              }
+            }
+          }
+
+          for (let i = player.ringIndex + 1; i < rings.length; i++) {
+            const target = rings[i];
+            const dx = player.x - target.x;
+            const dy = player.y - target.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist <= target.radius + player.radius + 4) {
+              const entryAngle = Math.atan2(dy, dx);
+              if (target.hasShield) {
+                const diff = Math.abs(normalizeAngle(entryAngle - target.shieldAngle));
+                if (diff < target.shieldSpan / 2 + 0.14) {
+                  handleMistake('Kırmızı engele çarptın!');
+                  return;
+                }
+              }
+
+              player.mode = 'orbit';
+              player.ringIndex = i;
+              player.angle = entryAngle;
+              player.trail = [];
+              target.pulse = 1;
+
+              const isPerfect = dist < target.radius * 0.55;
+              combo = isPerfect ? combo + 1 : 1;
+              let gained = combo >= 2 ? 2 : 1;
+              let streakBonus = false;
+              if (combo >= 5 && combo % 5 === 0) {
+                gained += 10;
+                speedMultiplier = Math.min(1.8, +(speedMultiplier + 0.1).toFixed(2));
+                streakBonus = true;
+              }
+              score += gained;
+              if (score > save.bestScore) {
+                save.bestScore = score;
+                persist();
+              }
+
+              if (streakBonus) {
+                sfxPowerup();
+                spawnParticles(player.x, player.y, '#ffd166', 22);
+                addFloatText(target.x, target.y - target.radius - 16, `🔥 ${combo}x SERİ! +${gained}`, '#ffd166');
+                showToast(`🔥 ${combo}x Kombo! +10 Bonus & Hız x${speedMultiplier}`);
+              } else {
+                sfxLand(combo);
+                spawnParticles(player.x, player.y, getCurrentSkin().color, 14);
+                addFloatText(
+                  target.x,
+                  target.y - target.radius - 14,
+                  combo >= 2 ? `+${gained} MÜKEMMEL!` : `+${gained}`,
+                  combo >= 2 ? '#ffd166' : '#00f0ff'
+                );
+              }
+
+              targetCameraY = target.y - height * 0.72;
+
+              while (rings[rings.length - 1].y > targetCameraY - 300) {
+                const prev = rings[rings.length - 1];
+                const nr = createRing(prev.index + 1, prev.y);
+                rings.push(nr);
+                spawnSparkBetween(prev, nr);
+              }
+
+              updateHud();
+              return;
+            }
+          }
+
+          const screenY = player.y - cameraY;
+          if (player.x < -30 || player.x > width + 30 || screenY < -60 || screenY > height + 60) {
+            handleMistake('Yörüngeden çıktın!');
+          }
+        }
+      }
+
+      function drawFrame() {
+        ctx.clearRect(0, 0, width, height);
+
+        for (const s of starsBg) {
+          const sy = ((s.y - cameraY * 0.25) % height + height) % height;
+          ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+          ctx.beginPath();
+          ctx.arc(s.x, sy, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(0, -cameraY);
+
+        if (state === 'playing' && player.mode === 'orbit') {
+          const nx = Math.cos(player.angle);
+          const ny = Math.sin(player.angle);
+          ctx.strokeStyle = 'rgba(0, 240, 255, 0.22)';
+          ctx.setLineDash([5, 6]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(player.x, player.y);
+          ctx.lineTo(player.x + nx * 95, player.y + ny * 95);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        for (let i = 0; i < rings.length; i++) {
+          const r = rings[i];
+          const sy = r.y - cameraY;
+          if (sy < -120 || sy > height + 120) continue;
+
+          const isCurrent = i === player.ringIndex;
+          const isNext = i === player.ringIndex + 1;
+          const pulseScale = 1 + r.pulse * 0.12;
+          const rad = r.radius * pulseScale;
+
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = isCurrent
+            ? 'rgba(0, 240, 255, 0.85)'
+            : isNext
+              ? 'rgba(129, 140, 248, 0.85)'
+              : 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = isCurrent || isNext ? 3.5 : 2.5;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, 4, 0, Math.PI * 2);
+          ctx.fillStyle = isNext ? '#818cf8' : 'rgba(255,255,255,0.25)';
+          ctx.fill();
+
+          if (r.hasShield) {
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, rad + 3, r.shieldAngle - r.shieldSpan / 2, r.shieldAngle + r.shieldSpan / 2);
+            ctx.strokeStyle = '#ff2a85';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.lineCap = 'butt';
+          }
+        }
+
+        for (const sp of sparks) {
+          if (sp.collected) continue;
+          const pulse = 1 + Math.sin(sp.phase) * 0.15;
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.scale(pulse, pulse);
+          ctx.fillStyle = '#ffd166';
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.moveTo(0, -8);
+          ctx.lineTo(3, -3);
+          ctx.lineTo(8, 0);
+          ctx.lineTo(3, 3);
+          ctx.lineTo(0, 8);
+          ctx.lineTo(-3, 3);
+          ctx.lineTo(-8, 0);
+          ctx.lineTo(-3, -3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const pu of powerups) {
+          if (pu.collected) continue;
+          const bob = Math.sin(pu.phase) * 3;
+          ctx.save();
+          ctx.translate(pu.x, pu.y + bob);
+          const col = pu.type === 'shield' ? '#38bdf8' : '#4ade80';
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, pu.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.font = '13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pu.type === 'shield' ? '🛡️' : '💚', 0, 1);
+          ctx.restore();
+        }
+
+        const skin = getCurrentSkin();
+        for (let i = 0; i < player.trail.length; i++) {
+          const t = player.trail[i];
+          const ratio = (i + 1) / player.trail.length;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, player.radius * ratio * 0.7, 0, Math.PI * 2);
+          ctx.fillStyle = skin.color;
+          ctx.globalAlpha = ratio * 0.35;
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        if (hasShield) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.5;
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(player.x, player.y, player.radius + 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.shadowColor = skin.glow;
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = skin.color;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const ft of floatTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life);
+          ctx.fillStyle = ft.color;
+          ctx.font = '800 14px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+        lastTime = timestamp;
+
+        update(dt);
+        drawFrame();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function startGame() {
+        ensureAudio();
+        resetGame();
+        state = 'playing';
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        shopOverlay.classList.add('hidden');
+      }
+
+      function renderShop() {
+        skinListEl.innerHTML = '';
+        shopSparksEl.textContent = save.sparks;
+        SKINS.forEach(skin => {
+          const owned = save.ownedSkins.includes(skin.id);
+          const selected = save.selectedSkin === skin.id;
+
+          const card = document.createElement('div');
+          card.className = 'skin-card' + (selected ? ' selected' : '');
+
+          const preview = document.createElement('div');
+          preview.className = 'skin-preview';
+          preview.style.background = skin.color;
+          preview.style.boxShadow = `0 0 16px ${skin.glow}`;
+
+          const name = document.createElement('div');
+          name.className = 'skin-name';
+          name.textContent = skin.name;
+
+          const price = document.createElement('div');
+          price.className = 'skin-price' + (owned ? ' owned' : '');
+          price.textContent = selected ? '✓ Seçili' : (owned ? 'Açık' : `✦ ${skin.price}`);
+
+          card.appendChild(preview);
+          card.appendChild(name);
+          card.appendChild(price);
+
+          card.addEventListener('click', () => {
+            if (owned) {
+              save.selectedSkin = skin.id;
+              persist();
+              renderShop();
+              showToast(`${skin.name} seçildi!`);
+            } else if (save.sparks >= skin.price) {
+              save.sparks -= skin.price;
+              save.ownedSkins.push(skin.id);
+              save.selectedSkin = skin.id;
+              persist();
+              updateHud();
+              renderShop();
+              sfxSpark();
+              showToast(`${skin.name} açıldı!`);
+            } else {
+              showToast(`Yetersiz Yıldız Tozu (${skin.price - save.sparks} daha gerek)`);
+            }
+          });
+
+          skinListEl.appendChild(card);
+        });
+      }
+
+      function openShop(from) {
+        previousOverlay = from;
+        startOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        renderShop();
+        shopOverlay.classList.remove('hidden');
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        ensureAudio();
+        launchPlayer();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          if (state === 'playing') launchPlayer();
+        }
+      });
+
+      playBtn.addEventListener('click', startGame);
+      retryBtn.addEventListener('click', startGame);
+
+      reviveBtn.addEventListener('click', () => {
+        if (revivedThisRun) return;
+        window.AdManager.showRewardedAd(() => {
+          revivedThisRun = true;
+          lives = 1;
+          combo = 0;
+          const currentRing = rings[player.ringIndex];
+          player.mode = 'orbit';
+          player.angle = -Math.PI / 2;
+          player.x = currentRing.x + Math.cos(player.angle) * currentRing.radius;
+          player.y = currentRing.y + Math.sin(player.angle) * currentRing.radius;
+          player.vx = 0;
+          player.vy = 0;
+          player.trail = [];
+          gameOverOverlay.classList.add('hidden');
+          state = 'playing';
+          sfxPowerup();
+          updateHud();
+          showToast('❤️ +1 Can ile devam ediyorsun!');
+        });
+      });
+
+      doubleSparksBtn.addEventListener('click', () => {
+        if (doubledThisRun || runSparksEarned <= 0) return;
+        window.AdManager.showRewardedAd(() => {
+          doubledThisRun = true;
+          save.sparks += runSparksEarned;
+          persist();
+          updateHud();
+          doubleSparksBtn.classList.add('hidden');
+          sfxSpark();
+          showToast(`✦ +${runSparksEarned} Yıldız Tozu eklendi!`);
+        });
+      });
+      restartFromPause.addEventListener('click', startGame);
+
+      pauseBtn.addEventListener('click', () => {
+        if (state === 'playing') {
+          state = 'paused';
+          pauseOverlay.classList.remove('hidden');
+        } else if (state === 'paused') {
+          state = 'playing';
+          pauseOverlay.classList.add('hidden');
+        }
+      });
+
+      resumeBtn.addEventListener('click', () => {
+        if (state === 'paused') {
+          state = 'playing';
+          pauseOverlay.classList.add('hidden');
+        }
+      });
+
+      muteBtn.addEventListener('click', () => {
+        save.muted = !save.muted;
+        persist();
+        updateHud();
+      });
+
+      openShopFromStart.addEventListener('click', () => openShop('start'));
+      openShopFromOver.addEventListener('click', () => openShop('gameover'));
+      closeShopBtn.addEventListener('click', () => {
+        shopOverlay.classList.add('hidden');
+        if (previousOverlay === 'start') {
+          startOverlay.classList.remove('hidden');
+        } else {
+          gameOverOverlay.classList.remove('hidden');
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      window.onload = function () {
+        resizeCanvas();
+        resetGame();
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
