@@ -633,9 +633,35 @@
       let revivedThisRun = false;
       let doubledThisRun = false;
 
-      // Reklam Ağı Kancası (AdSense H5 / GameDistribution / Capacitor AdMob için hazır)
+      // Reklam Ağı Kancası (Capacitor AdMob + AdSense H5 + Test Modu)
+      // Canlıya alırken aşağıdaki Test Birim Kimliğini kendi AdMob Ödüllü Reklam Kimliğinle değiştir:
+      const ADMOB_REWARDED_ID = 'ca-app-pub-3981151414369719/3333880270';
+      let admobInitialized = false;
+
+      async function initCapacitorAdMob() {
+        const AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+        if (!AdMob || admobInitialized) return;
+        try {
+          await AdMob.initialize({ requestTrackingAuthorization: true });
+          admobInitialized = true;
+        } catch (e) {}
+      }
+
       window.AdManager = {
-        showRewardedAd(onRewarded) {
+        async showRewardedAd(onRewarded) {
+          const AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+          if (AdMob) {
+            try {
+              await initCapacitorAdMob();
+              await AdMob.prepareRewardVideoAd({ adId: ADMOB_REWARDED_ID });
+              const reward = await AdMob.showRewardVideoAd();
+              if (reward && onRewarded) onRewarded();
+              return;
+            } catch (e) {
+              showToast('Reklam yüklenemedi, lütfen tekrar dene.');
+              return;
+            }
+          }
           if (typeof window.adBreak === 'function') {
             window.adBreak({
               type: 'reward',
